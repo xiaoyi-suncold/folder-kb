@@ -1,0 +1,23 @@
+# 运行时数据与生成物（可随时重建）
+data/
+out/
+logs/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 本地临时脚本（根目录的一次性调试文件）
+/*.py
+!/server.py
+/*.txt
+/nul
+
+# 系统
+Thumbs.db
+.DS_Store
+
+# Git Credential Manager 运行时残留
+system-commandline-sentinel-files/
