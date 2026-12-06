@@ -1,4 +1,4 @@
-﻿"""Folder KB 的命令行入口：让 Agent 直接读写这个知识库（不依赖 Web 服务）。
+"""Folder KB 的命令行入口：让 Agent 直接读写这个知识库（不依赖 Web 服务）。
 
 用法：
   python scripts/kb.py note "标题" "正文" --category 记忆 --tags 学习,结论
@@ -7,6 +7,14 @@
   python scripts/kb.py show 12 --chars 4000 # 看正文
   python scripts/kb.py log "主题" "一句话结论" --source "文件/URL"
   python scripts/kb.py stats
+
+参数级查询（先 import 参数表，再问具体某个参数）：
+  python scripts/kb.py param-import kb/无人机/某参数表.xlsx
+  python scripts/kb.py param MOT_THST_HOVER       # 按名字精确查
+  python scripts/kb.py param -k 悬停              # 按关键词搜
+  python scripts/kb.py param-diff 机型A 机型B --show 20
+  python scripts/kb.py paramdoc ATC_RAT_RLL_P     # 查语义 / 改名关系
+  python scripts/kb.py paramdoc --category 滤波器
 
 不传正文时会从标准输入读取，例如：
   Get-Content draft.md | python scripts/kb.py note "读书笔记"
@@ -25,6 +33,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from kbcore import config  # noqa: E402
+from kbcore import paramdict as paramdict_mod  # noqa: E402
+from kbcore import params as params_mod  # noqa: E402
 from kbcore.extract import decode_bytes  # noqa: E402
 from kbcore.index import Index  # noqa: E402
 from kbcore.keywords import extract_terms  # noqa: E402
@@ -200,6 +210,100 @@ def cmd_log(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_param_import(args: argparse.Namespace) -> int:
+    """把参数表（xlsx / .param）拆成一行一个参数写进 params 表。"""
+    index = Index(config.DB_PATH)
+    paths = [Path(p) for p in args.paths] if args.paths else sorted(config.KB_DIR.rglob("*.xlsx"))
+    if not paths:
+        print("没有找到 xlsx", file=sys.stderr)
+        return 2
+    results = []
+    with index.transaction() as conn:
+        for path in paths:
+            if not path.exists():
+                print(f"跳过（不存在）：{path}", file=sys.stderr)
+                continue
+            doc = None
+            if path.is_relative_to(config.KB_DIR):
+                doc = index.find_by_path(path.relative_to(config.KB_DIR).as_posix())
+            info = params_mod.import_workbook(conn, path, doc_id=doc["id"] if doc else None)
+            results.append(info)
+    print(json.dumps({"ok": True, "imported": results}, ensure_ascii=False, indent=1))
+    return 0
+
+
+def cmd_param(args: argparse.Namespace) -> int:
+    """查各机型参数表里的实际取值（导入的 xlsx/csv 落在这里）。
+
+    注意：这里走 params 表（带 vehicle/value），不是 param_dict 语义库；
+    语义、改名关系、调参提示走 paramdoc。
+    """
+    index = Index(config.DB_PATH)
+    with index.connection() as conn:
+        if args.keyword:
+            rows = params_mod.search(conn, args.keyword, limit=args.limit)
+            if not rows:
+                print("没有命中", file=sys.stderr)
+                return 1
+            for row in rows:
+                print(f"[{row['vehicle']}] {row['name']} = {row['value']}  ({row['category']}) {row['desc'][:70]}")
+            return 0
+        rows = params_mod.lookup(conn, args.name)
+    if not rows:
+        print(f"参数表里没有 {args.name}", file=sys.stderr)
+        return 1
+    for row in rows:
+        print(f"\n[{row['vehicle']}] {row['name']} = {row['value']}"
+              f"    默认 {row['default_value'] or '—'}    {row['category']}")
+        print(f"  作用：{row['desc']}")
+        print(f"  提示：{row['hint']}")
+    return 0
+
+
+def cmd_param_diff(args: argparse.Namespace) -> int:
+    index = Index(config.DB_PATH)
+    with index.connection() as conn:
+        result = params_mod.diff(conn, args.a, args.b)
+    print(f"{result['a']} ↔ {result['b']}")
+    print(f"  仅 {result['a']}：{len(result['only_a'])} 条")
+    print(f"  仅 {result['b']}：{len(result['only_b'])} 条")
+    print(f"  值不同：{len(result['changed'])} 条")
+    if args.show:
+        for name in result["changed"][: args.show]:
+            print("   ", name)
+    return 0
+
+
+def cmd_paramdoc(args: argparse.Namespace) -> int:
+    """参数语义查询：参数的类别、作用、调参提示、改名关系。"""
+    index = Index(config.DB_PATH)
+    with index.connection() as conn:
+        if args.category:
+            rows = paramdict_mod.by_category(conn, args.category)
+            if not rows:
+                print("没有这个类别", file=sys.stderr)
+                return 1
+            for row in rows:
+                print(f"{row['name']:<24} {row['meaning'][:70]}")
+            return 0
+        if args.keyword:
+            rows = paramdict_mod.search(conn, args.keyword, limit=args.limit)
+            for row in rows:
+                flag = "" if row["note"] == "" else f"  [{row['note']}]"
+                print(f"{row['name']:<24} ({row['category']}) {row['meaning'][:60]}{flag}")
+            return 0
+        record = paramdict_mod.lookup(conn, args.name)
+    if not record:
+        print(f"语义库里没有 {args.name}", file=sys.stderr)
+        return 1
+    print(f"{record['name']}  [{record['category']}]  标准参数: {'是' if record['standard'] else '否'}")
+    print(f"  作用：{record['meaning']}")
+    print(f"  提示：{record['hint'] or '—'}")
+    if record["note"]:
+        print(f"  备注：{record['note']}")
+    return 0
+
+
 def cmd_stats(_args: argparse.Namespace) -> int:
     stats = Index(config.DB_PATH).stats()
     print(f"文档 {stats['documents']} 篇 · 切片 {stats['chunks']} 个 · 占用 {human_size(stats['bytes'])}")
@@ -244,6 +348,29 @@ def main() -> int:
 
     stats = sub.add_parser("stats", help="知识库概况")
     stats.set_defaults(func=cmd_stats)
+
+    pimport = sub.add_parser("param-import", help="把 xlsx 参数表导入 params 表")
+    pimport.add_argument("paths", nargs="*")
+    pimport.set_defaults(func=cmd_param_import)
+
+    param = sub.add_parser("param", help="按参数名精确查询（不带名字则按关键词搜索）")
+    param.add_argument("name", nargs="?", default="")
+    param.add_argument("--keyword", "-k", default="")
+    param.add_argument("--limit", type=int, default=20)
+    param.set_defaults(func=cmd_param)
+
+    pdiff = sub.add_parser("param-diff", help="比较两个机型的参数")
+    pdiff.add_argument("a")
+    pdiff.add_argument("b")
+    pdiff.add_argument("--show", type=int, default=0)
+    pdiff.set_defaults(func=cmd_param_diff)
+
+    pdoc = sub.add_parser("paramdoc", help="查参数语义（名字 / 类别 / 关键词）")
+    pdoc.add_argument("name", nargs="?", default="")
+    pdoc.add_argument("--category", default="")
+    pdoc.add_argument("--keyword", "-k", default="")
+    pdoc.add_argument("--limit", type=int, default=30)
+    pdoc.set_defaults(func=cmd_paramdoc)
 
     args = parser.parse_args()
     try:

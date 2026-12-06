@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Little KB 夜间判定与入库。
+"""folder-kb 夜间判定与入库。
 
 读取 dsh-kb-queue 插件写入的轮次队列，用规则预筛 + DSH headless 判定，
 把有复用价值的对话整理成七段式笔记写进 kb/，并本地 git 提交。
@@ -53,11 +53,13 @@ QUEUE_ROOT = DSH_HOME / "kb-queue"
 JUDGE_HOME_CANDIDATES = [
     Path(os.environ["DSH_JUDGE_HOME"]) if os.environ.get("DSH_JUDGE_HOME") else None,
     ROOT / "data" / "judge-home",
-    Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "LittleKB" / "dsh-judge-home",
-    Path(tempfile.gettempdir()) / "littlekb-judge-home",
+    Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "FolderKB" / "dsh-judge-home",
+    Path(tempfile.gettempdir()) / "folder-kb-judge-home",
 ]
-DSH_EXE = Path(r"C:\ruanjian\deepseek\DeepSeek Harness.exe")
-DSH_BIN = Path(r"C:\ruanjian\deepseek\resources\app\dsh\node_modules\@deepseek-ai\dsh\lib\bin.js")
+# headless 判定的启动器。不在源码里写死本机安装路径：
+# 用环境变量给出 Electron 主程序与 dsh 的 bin.js，没给就走 PATH 里的 dsh/dsh.cmd/dsh.exe。
+DSH_EXE = Path(os.environ["DSH_EXE"]) if os.environ.get("DSH_EXE") else None
+DSH_BIN = Path(os.environ["DSH_BIN"]) if os.environ.get("DSH_BIN") else None
 
 # 规则预筛阈值
 MIN_USER_CHARS = 12          # 用户话太短的多半是"好的""继续"
@@ -289,7 +291,7 @@ def prefilter(rec: dict) -> tuple[bool, str]:
 
 def dsh_command() -> list[str] | None:
     """构造 headless 调用命令。Windows 上用 Electron 跑 node。"""
-    if DSH_BIN.exists() and DSH_EXE.exists():
+    if DSH_EXE and DSH_BIN and DSH_EXE.exists() and DSH_BIN.exists():
         return [str(DSH_EXE), str(DSH_BIN)]
     found = None
     for name in ("dsh", "dsh.cmd", "dsh.exe"):
@@ -383,7 +385,10 @@ def call_headless(prompt: str, timeout_s: int = 420) -> str:
     env = dict(os.environ)
     env["DSH_HOME"] = str(home)           # 可写副本，避免 EPERM
     env["DSH_KB_QUEUE_DISABLE"] = "1"      # 不让判定自身再进队列
-    env["ELECTRON_RUN_AS_NODE"] = "1" if DSH_BIN.exists() else env.get("ELECTRON_RUN_AS_NODE", "")
+    # 用 Electron 跑 bin.js 时必须置 1；走 PATH 里的 dsh 时不要覆盖用户环境。
+    if DSH_BIN and DSH_BIN.exists():
+        env["ELECTRON_RUN_AS_NODE"] = "1"
+
 
     args = cmd + ["--profile", "headless"]
     use_stdin = os.name == "nt"
@@ -589,7 +594,7 @@ def write_note(ingest, item: dict, commit: bool, dedupe: bool = True) -> dict:
 
 def main() -> int:
     setup_stdout()
-    parser = argparse.ArgumentParser(description="Little KB 夜间判定与入库")
+    parser = argparse.ArgumentParser(description="folder-kb 夜间判定与入库")
     parser.add_argument("--dry-run", action="store_true", help="只扫描和预筛，不调模型不写盘")
     parser.add_argument("--status", action="store_true", help="只报告队列与状态")
     parser.add_argument("--limit", type=int, default=40, help="本次最多判定多少条（默认 40）")

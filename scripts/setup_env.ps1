@@ -1,4 +1,4 @@
-# Install Little KB runtime prerequisites (user scope, no admin needed):
+# Install folder-kb runtime prerequisites (user scope, no admin needed):
 #   - Node.js LTS (includes npm)
 #   - MinGit (git command)
 #   - pnpm (optional, via npm global install)

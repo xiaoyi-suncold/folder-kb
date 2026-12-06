@@ -29,7 +29,7 @@ LOG_FILE = LOG_DIR / "push.log"
 # 宿主进程 PATH 里没有 git，这里给出本机唯一可用的 git 可执行文件。
 GIT_CANDIDATES = [
     Path(os.environ.get("FOLDER_KB_GIT", "")),
-    Path(r"C:\Program Files\Git\cmd\git.exe"),
+    Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Git" / "cmd" / "git.exe",
     Path("/usr/bin/git"),
     Path("/usr/local/bin/git"),
 ]

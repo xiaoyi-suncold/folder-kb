@@ -50,6 +50,8 @@ python3 server.py
 ```
 kbcore/
   config.py     路径与常量
+  params.py     参数级知识库：导入 / 查询 / diff
+  paramdict.py  参数语义库：官方含义 / 更名 / 失效标注
   textutil.py   中文预处理、查询解析、片段高亮
   extract.py    文本提取（md/docx/html/代码/二进制兜底）与切片
   index.py      SQLite schema、写入、BM25 检索、统计
@@ -62,6 +64,7 @@ scripts/
   kb.py         命令行：写笔记 / 检索 / 统计（给 Agent 用，不依赖服务）
   kb_ingest.py  给 Agent 的写入入口：先查重再写入，写完本地 git 提交
   kb_push.py    可选：定时把知识库同步到远端仓库
+  kb_judge.py   可选：把会话队列里值得留的轮次自动整理成笔记入库
   smoke_test.py 端到端冒烟测试（上传 → 检索 → 改标签 → 删除 → 重建索引）
 docs/           放你自己的截图
 kb/             你的知识库：文件原样存放在这里，子文件夹即分类
@@ -94,22 +97,48 @@ def prep(text):
 
 ## 自带的示例内容
 
-`kb/` 里放了一批可以直接用的无人机基础知识（来源都是公开文档，不含任何私域数据）：
+`kb/` 里带了 60 篇可以直接用的文档，来源全是公开资料（ArduPilot / PX4 / MAVLink 官方文档、公开教材与法规条文），不含任何私域数据。不需要就整目录删掉，索引会跟着重建。
 
-| 文件 | 内容 |
+| 目录 | 内容 |
 |---|---|
-| `kb/无人机/ArduPilot 常用参数速查.md` | 姿态环、滤波器、定高定点、安全门限的典型值 |
-| `kb/无人机/PID 调参流程与振荡诊断.md` | 调参顺序、振荡频率与环节的对应表、症状速查 |
-| `kb/无人机/飞行日志分析入门.md` | 日志格式、工具链、关键消息、解析陷阱 |
-| `kb/无人机/RTK 与 GNSS 定位配置.md` | 定位等级、ArduPilot 参数、基站架设、精度判据 |
-| `kb/无人机/MAVLink 常用消息与链路参数.md` | 消息 ID 表、链路速率参数 |
-| `kb/无人机/多旋翼机架与动力选型.md` | 轴距桨径对照、KV 选型、拉力效率合格线 |
-| `kb/无人机/电机电调与动力故障排查.md` | 电调协议、故障症状表、Motor Test 顺序 |
-| `kb/无人机/常见传感器选型与故障.md` | 定高传感器对比、激光失效条件、毫米波选型 |
-| `kb/无人机/失控保护与失效模式.md` | 保护参数、RTL 配置、链式失效分析 |
-| `kb/无人机/航线规划与自动作业.md` | 航测重叠率、GSD 公式、航点动作、转弯方式 |
+| `kb/无人机/` | 入门十篇：参数速查、PID 调参与振荡诊断、飞行日志分析、RTK/GNSS、MAVLink 链路、机架与动力选型、电机电调故障、传感器选型、失控保护、航线规划 |
+| `kb/无人机/知识库/` | 系统化知识：姿态控制原理、振动滤波与陷波、位置控制与定高、EKF 与导航融合、动力系统匹配、电池与电源、结构设计与共振、通信链路与地面站、固定翼与 VTOL、油动与混动、集群与编队、飞控生态对比、故障诊断手册、适航与型号审定 |
+| `kb/无人机/知识库/系留*` | 系留无人机专题：原理与调参、组装与调试、控制代码实践、标准与一手资料 |
+| `kb/无人机/权威资料/` | 官方资料索引：ArduPilot 调参流程、PX4 调参与日志分析、Betaflight/INAV、多旋翼制作与首飞、法规与安全合规 |
+| `kb/无人机/方法/` | 方法论：BIN 解析的丢帧陷阱、把真实前飞误判成 SLAM 漂移的五个错误与 30 秒检查单 |
+| `kb/无人机/案例/` | 对照案例：雷达定位与双天线 GPS 在同机同参下的差异 |
+| `kb/技术笔记/` | 本仓库自身的设计说明：全文检索设计、HTTP API 参考、DSH 插件移植判定 |
+| `kb/研究/` | FTS5 排序与列权重的实验记录 |
 
-不需要就整目录删掉，索引会跟着重建。
+## 附带的无人机分析脚本
+
+`scripts/` 里除了知识库本体，还有一批独立的工程脚本，全部改成从命令行取输入、写到 `out/`，可以直接拿去跑自己的日志：
+
+| 脚本 | 作用 | 依赖 |
+|---|---|---|
+| `flight_log_summary.py` | 日志总览：时长、模式、高度、电压、告警 | pymavlink |
+| `aircraft_health_check.py` | 整机体检：飞行包线、振动、GPS、EKF、电池，输出 JSON | pymavlink, numpy |
+| `flight_plots.py` | 批量出图：姿态跟踪、电机均衡、振动相关性 | pymavlink, numpy, matplotlib |
+| `multi_log_compare.py` | 多份日志横向对比：悬停风扰、高度波动 | pymavlink, numpy |
+| `turn_pause_analysis.py` | 自动航线转弯：入弯/最低速、速度损失 | pymavlink, numpy |
+| `yaw_oscillation_analysis.py` | 偏航打杆回摆：过冲、反向峰、稳定时间 | pymavlink, numpy |
+| `hover_drift_analysis.py` | 悬停漂移：位置环与 IMU 的交叉验证 | pymavlink, numpy |
+| `loiter_analysis.py` / `df_bin_report.py` | 定点精度与 BIN 报文统计 | pymavlink, numpy |
+| `param_audit.py` / `verify_params.py` / `xlsx_param_diff.py` | 参数体检、期望值核对、参数表 diff | openpyxl |
+| `make_param_annotation.py` / `make_param_manual_docx.py` | 把 .param 加上官方说明导出 xlsx / docx 手册 | openpyxl, python-docx |
+| `build_paramdict.py` / `fetch_official_sections.py` / `parse_official_params.py` | 抓官方文档建参数语义库 | lxml |
+| `apj_info.py` | 读 .apj 固件描述文件 | 无 |
+| `tuav_model.py` / `tuav_sim.py` / `tether_tension.py` / `yaw_model_sim.py` | 系留机与偏航的简化模型与仿真 | numpy |
+
+用法统一为「给日志路径，输出进 `out/`」，例如：
+
+```bash
+python scripts/aircraft_health_check.py flight.bin
+python scripts/flight_plots.py flight.bin
+set FLIGHT_OUT=out && python scripts/flight_log_summary.py flight.bin
+```
+
+这些脚本不进检索索引（`kb/` 之外），是随库附带的工具，删掉不影响知识库功能。
 
 ## 知识图谱里的关键词是怎么选的
 
@@ -136,6 +165,45 @@ python scripts/kb.py search "检索 原理" --limit 5
 # 概况
 python scripts/kb.py stats
 ```
+
+## 可选：参数级知识库
+
+除了全文检索，`kbcore/params.py` 与 `kbcore/paramdict.py` 提供一套参数语义库：把 `.param` 文件或参数表导入 SQLite，再用官方文档给的标题、范围、单位补全含义，最后可以按名称查询或两台机做 diff。
+
+```bash
+# 导入一份参数文件或 xlsx 参数表（vehicle 是给这台机起的标签）
+python scripts/kb.py param-import data/current.param --vehicle my-quad
+
+# 抓官方参数锚点，建立「这个名字现在还是不是官方参数」的判定表
+python scripts/fetch_official_sections.py --vehicle copter
+
+# 用参数库里的记录生成语义库（含更名与失效标注）
+python scripts/build_paramdict.py
+
+# 查参数含义 / 精确查某一台机的值 / 两个机型 diff
+python scripts/kb.py paramdoc ATC_RAT_RLL_P
+python scripts/kb.py param ATC_RAT_RLL_P --vehicle my-quad
+python scripts/kb.py param-diff a.param b.param
+```
+
+服务端对应 `GET /api/param?name=XXX`（不带 name 时按关键词搜）。
+
+## 可选：把会话自动整理成笔记
+
+`scripts/kb_judge.py` 读一个「会话队列」目录（每轮对话一条 JSONL 记录），按规则预筛 + headless 模型判定，把有复用价值的轮次整理成七段式笔记写进 `kb/`，并按标题相似度（默认 0.88）去重，最后本地提交、不推送。适合接在 Agent 的会话记录上做夜间整理。
+
+```bash
+python scripts/kb_judge.py --status        # 看积压
+python scripts/kb_judge.py --dry-run       # 只看会做什么
+python scripts/kb_judge.py --limit 20      # 正式判定
+```
+
+要点：
+
+- 队列目录默认 `~/.dsh/kb-queue`，可用 `--queue` 或环境变量指定；没有这个队列就只会空空退出。
+- 需要能调用 dsh 的 headless 模式：用环境变量 `DSH_EXE` / `DSH_BIN` 指向 Electron 主程序与 `dsh/lib/bin.js`，或者把 `dsh` 放进 PATH。
+- `DSH_JUDGE_HOME` 指向一个可写目录，避免 headless 会话写配置时权限不足。
+- 有文件锁 `data/kb-judge.lock`，并发跑第二份会直接退出（退出码 6）。
 
 ## 可选：定时同步到远端
 

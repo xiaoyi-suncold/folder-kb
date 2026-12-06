@@ -20,6 +20,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 from kbcore import config
+from kbcore import params as params_mod
 from kbcore.graph import build_graph
 from kbcore.index import Index
 from kbcore.library import Library, safe_category, safe_filename
@@ -174,6 +175,14 @@ class Handler(BaseHTTPRequestHandler):
             max_docs = max(1, min(int((query.get("docs") or ["250"])[0] or 250), 1000))
             terms = max(1, min(int((query.get("terms") or ["6"])[0] or 6), 12))
             return self.send_json(build_graph(INDEX, max_docs=max_docs, terms_per_doc=terms))
+
+        if method == "GET" and route == "param":
+            name = (query.get("name") or [""])[0].strip()
+            keyword = (query.get("q") or [""])[0].strip()
+            with INDEX.connection() as conn:
+                if name:
+                    return self.send_json({"name": name, "records": params_mod.lookup(conn, name)})
+                return self.send_json({"q": keyword, "records": params_mod.search(conn, keyword, limit=50)})
 
         if method == "GET" and route == "search":
             q = (query.get("q") or [""])[0]

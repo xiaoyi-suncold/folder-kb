@@ -50,7 +50,7 @@ plugin_manager action=set_version_exemption
 
 ## 在本项目里的落点
 
-本次把 `dsh-github-connector`（上游全系列只面向 dsh 0.1.0-rc.6）移植到本机 dsh 0.2.2-rc.5，做法是：保留 REST 与工具层，删掉 Typert Remote / `installSettingsSection`，Config 改成带 `.volatile()` 的 `Schema.object` 导出，git 操作改走 `child_process.spawnSync`。产物在 `C:\ai\deepseek\plugins\dsh-github-connector`。
+本次把 `dsh-github-connector`（上游全系列只面向 dsh 0.1.0-rc.6）移植到本机 dsh 0.2.2-rc.5，做法是：保留 REST 与工具层，删掉 Typert Remote / `installSettingsSection`，Config 改成带 `.volatile()` 的 `Schema.object` 导出，git 操作改走 `child_process.spawnSync`。产物在 `plugins/dsh-github-connector`。
 
 ## 验证记录
 
@@ -63,7 +63,3 @@ plugin_manager action=set_version_exemption
 ## 来源
 
 npm registry 元数据 · DSH ASAR 内 d.ts 反查 · 本地实测
-
----
-
-写入时间：2026-12-01 00:49

@@ -34,7 +34,7 @@ from kbcore.index import Index  # noqa: E402
 # 宿主进程 PATH 里没有 git，这里给出本机唯一可用的 git 可执行文件。
 GIT_CANDIDATES = [
     Path(os.environ.get("FOLDER_KB_GIT", "")),
-    Path(r"C:\Program Files\Git\cmd\git.exe"),
+    Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Git" / "cmd" / "git.exe",
     Path("/usr/bin/git"),
     Path("/usr/local/bin/git"),
 ]
@@ -92,7 +92,7 @@ def git_run(*args: str) -> subprocess.CompletedProcess:
 def load_kb_module():
     """复用 kb.py 的 note 实现，保证写入格式与服务端完全一致。"""
     spec = importlib.util.spec_from_file_location(
-        "littlekb_cli", str(ROOT / "scripts" / "kb.py")
+        "folderkb_cli", str(ROOT / "scripts" / "kb.py")
     )
     if spec is None or spec.loader is None:
         raise RuntimeError("cannot load scripts/kb.py")

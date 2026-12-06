@@ -64,7 +64,7 @@ if not defined PY (
   echo.
   echo   Fix A: install Python 3.8+  https://www.python.org/downloads/
   echo   Fix B: set FOLDER_KB_PYTHON to your python.exe path, e.g.
-  echo          setx FOLDER_KB_PYTHON "C:\Python312\python.exe"
+  echo          setx FOLDER_KB_PYTHON "%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
   echo.
   pause
   exit /b 1

@@ -44,6 +44,35 @@ CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(
     tokenize = "unicode61 remove_diacritics 2"
 );
 
+-- 参数级知识库：把参数表（xlsx / .param）拆成一行一个参数，支持按名精确查询。
+CREATE TABLE IF NOT EXISTS params (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    vehicle       TEXT NOT NULL,
+    name          TEXT NOT NULL,
+    value         TEXT NOT NULL DEFAULT '',
+    category      TEXT NOT NULL DEFAULT '',
+    desc          TEXT NOT NULL DEFAULT '',
+    hint          TEXT NOT NULL DEFAULT '',
+    default_value TEXT NOT NULL DEFAULT '',
+    source        TEXT NOT NULL DEFAULT '',
+    doc_id        INTEGER,
+    UNIQUE(vehicle, name)
+);
+
+CREATE INDEX IF NOT EXISTS idx_params_name ON params(name);
+
+-- 参数语义库：只存「这个参数是什么意思」，不关心某台机的取值。
+CREATE TABLE IF NOT EXISTS param_dict (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT NOT NULL UNIQUE,
+    category    TEXT NOT NULL DEFAULT '',
+    meaning     TEXT NOT NULL DEFAULT '',
+    hint        TEXT NOT NULL DEFAULT '',
+    vehicles    TEXT NOT NULL DEFAULT '',
+    standard    INTEGER NOT NULL DEFAULT 0,
+    renamed_to  TEXT NOT NULL DEFAULT '',
+    note        TEXT NOT NULL DEFAULT ''
+);
 """
 
 

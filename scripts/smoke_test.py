@@ -12,7 +12,7 @@ import urllib.request
 import uuid
 
 BASE = sys.argv[1].rstrip("/") if len(sys.argv) > 1 else "http://127.0.0.1:8777"
-BOUNDARY = "----littlekb" + uuid.uuid4().hex
+BOUNDARY = "----folderkb" + uuid.uuid4().hex
 
 
 def post_json(path: str, payload: dict | None = None) -> dict:
