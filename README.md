@@ -29,7 +29,7 @@ run.cmd
 只有两个：**Python 3.8+**（标准库自带 SQLite FTS5）、**不需要任何第三方包**。
 
 ```bash
-git clone <你的仓库地址> folder-kb
+git clone https://github.com/xiaoyi-suncold/folder-kb.git
 cd folder-kb
 ```
 
