@@ -21,3 +21,6 @@ Thumbs.db
 
 # Git Credential Manager 运行时残留
 system-commandline-sentinel-files/
+
+# 本地备份
+*.bak-*
